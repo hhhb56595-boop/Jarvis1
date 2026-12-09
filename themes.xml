@@ -1,0 +1,9 @@
+<resources>
+    <color name="jarvis_black">#FF02050C</color>
+    <color name="jarvis_icon_bg">#FF050B1E</color>
+    <style name="Theme.Jarvis" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/jarvis_black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
