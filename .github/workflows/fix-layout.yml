@@ -1,0 +1,109 @@
+name: Fix project layout (run once)
+
+# Your upload flattened every file into the repo root.
+# Run this ONCE from the Actions tab, then run "Build JARVIS APK".
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rebuild folder structure
+        run: |
+          set -e
+          J=app/src/main/java/com/jarvis/assistant
+          R=app/src/main/res
+          mkdir -p "$J" "$R/mipmap-anydpi-v26" "$R/values" "$R/drawable" gradle/wrapper
+
+          for f in Ai Commands Components Data JarvisViewModel MainActivity Reminders Screens Theme Voice; do
+            [ -f "$f.kt" ] && git mv -f "$f.kt" "$J/$f.kt"
+          done
+          [ -f AndroidManifest.xml ] && git mv -f AndroidManifest.xml app/src/main/AndroidManifest.xml
+          [ -f ic_launcher.xml ] && git mv -f ic_launcher.xml "$R/mipmap-anydpi-v26/ic_launcher.xml"
+          [ -f ic_fg.xml ] && git mv -f ic_fg.xml "$R/drawable/ic_fg.xml"
+          [ -f strings.xml ] && git mv -f strings.xml "$R/values/strings.xml"
+          [ -f themes.xml ] && git mv -f themes.xml "$R/values/themes.xml"
+          [ -f proguard-rules.pro ] && git mv -f proguard-rules.pro app/proguard-rules.pro
+          [ -f gradle-wrapper.properties ] && git mv -f gradle-wrapper.properties gradle/wrapper/gradle-wrapper.properties
+          [ -f build.yml ] && git rm -f build.yml
+
+          # Two files were both named build.gradle.kts, so one overwrote the other. Rewrite both.
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+              id("com.google.devtools.ksp") version "1.9.24-1.0.20" apply false
+          }
+          EOF
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("com.google.devtools.ksp")
+          }
+
+          android {
+              namespace = "com.jarvis.assistant"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.jarvis.assistant"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                      // Signed with the debug key so the release APK is installable for personal use.
+                      signingConfig = signingConfigs.getByName("debug")
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+              buildFeatures { compose = true }
+              composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+              packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
+              implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
+              implementation("androidx.activity:activity-compose:1.9.1")
+
+              implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+
+              implementation("androidx.room:room-runtime:2.6.1")
+              implementation("androidx.room:room-ktx:2.6.1")
+              ksp("androidx.room:room-compiler:2.6.1")
+
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+              implementation("androidx.security:security-crypto:1.0.0")
+          }
+          EOF
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Restore project folder structure" || echo "Nothing to commit"
+          git push
+          
